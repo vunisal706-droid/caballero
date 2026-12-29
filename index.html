@@ -346,6 +346,15 @@ let camX=0,storyPage=0,storyTimer=0,menuAnim=0;
 let levelTransitionTimer=0;
 let isTransitioning=false;
 const GRAV=0.32,JUMP=-7.2,SPEED=2.0,FIRE_RATE=20;
+let finalLibre=0,finEstado='',finN=0,finSuelta=false;
+// En las pantallas finales hay que soltar y volver a pulsar: así no se saltan si aún se estaba atacando
+function sigueFin(){
+  if(finEstado!==state){finEstado=state;finN=0;finSuelta=false;}
+  finN++;const k=keys.enter||keys.fire;
+  if(!k&&finN>(state==='victory'?120:45))finSuelta=true;
+  if(k&&finSuelta){finEstado='';return true;}
+  return false;
+}
 const LEVEL_W=4800,GROUND_Y=215;
 
 let damageCooldown=0;
@@ -594,6 +603,7 @@ let levelMessageTimer=0;
 let currentLevelName='NIVEL 1: LA VEGA DE GRANADA';
 
 function genLevel(){
+  finalLibre=0;finEstado='';
   platforms=[];enemies=[];projectiles=[];particles=[];pickups=[];chests=[];decorations=[];signs=[];
 
   const levelConfig={
@@ -774,6 +784,7 @@ function update(){
     }
     if(P.x<0)P.x=0;
     if(P.x>LEVEL_W-P.w)P.x=LEVEL_W-P.w;
+    if(finalLibre){finalLibre++;P.invuln=Math.max(P.invuln,0);if(finalLibre>40&&P.x+P.w/2>=LEVEL_W-134&&P.onGround){finalLibre=0;state='victory';sfxFin();return;}}
     if(P.y>H+60)pDeath();
 
     if(keys.fire&&P.fireCd<=0){
@@ -901,9 +912,10 @@ function update(){
               sfxFin();
               startNextLevel();
             }else if(e.boss && currentLevel>=maxLevels){
-              state='victory';
-              sfxFin();
-              shake=8;
+              // Vencido el último jefe, queda llegar andando al arco de Santa Fe
+              finalLibre=1;shake=8;
+              for(const o of enemies)if(!o.dead){o.dead=true;if(o.active)spawnParts(o.x+o.w/2,o.y+o.h/2,8,'#ffe07a');}
+              for(const q of projectiles)if(!q.player)q.x=-9999;
             }
           }
           break;
@@ -1941,6 +1953,12 @@ function drawHUD(){
     $.textAlign='center';$.font='bold 17px "Segoe UI",Roboto,Arial,sans-serif';textoBorde(currentLevelName,W/2,69,'#ffd84a');
     $.restore();$.textAlign='left';
   }
+  // Último tramo: hasta el arco
+  if(finalLibre){
+    panel(W/2-112,30,224,36);$.textAlign='center';$.font='bold 12px "Segoe UI",Roboto,Arial,sans-serif';$.fillStyle='#ffd84a';$.fillText('¡Has vencido a Boabdil!',W/2,45);
+    $.font='bold 10px "Segoe UI",Roboto,Arial,sans-serif';$.fillStyle='#fff';$.fillText('Camina hasta el arco de Santa Fe',W/2-6,59);
+    const m=Math.sin(frame*0.12)*2.5;$.fillStyle='#ffd84a';$.beginPath();$.moveTo(W/2+92+m,51);$.lineTo(W/2+101+m,55.5);$.lineTo(W/2+92+m,60);$.fill();$.textAlign='left';
+  }
   // Barra del jefe del nivel
   const boss=enemies&&enemies.find(e=>e.boss&&!e.dead&&e.active);
   if(boss){
@@ -2172,7 +2190,7 @@ function drawGO(){
     menuAnim++;paisaje(Math.min(currentLevel,3),300,0.35);pergamino(90,50,300,150);$.save();$.textAlign='center';
     $.font='bold 27px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Casi lo consigues!',W/2,92);$.font='bold 14px '+FT;$.fillStyle='#2b1708';$.fillText('El caballero necesita descansar.',W/2,118);$.fillText('¿Lo intentas otra vez?',W/2,137);
     $.font='bold 18px '+FT;$.fillStyle='#1d4fa3';$.fillText('Puntos: '+score,W/2,172);pulsa('Toca la pantalla o pulsa Enter',230);$.restore();
-    if(keys.enter||keys.fire){state='menu';keys.enter=false;keys.fire=false;}return;
+    if(sigueFin()){state='menu';keys.enter=false;keys.fire=false;}return;
   }
   $.fillStyle='rgba(0,0,0,0.92)';
   $.fillRect(0,0,W,H);
@@ -2208,7 +2226,7 @@ function drawGO(){
   
   $.restore();
   
-  if(keys.enter||keys.fire){
+  if(sigueFin()){
     state='menu';
     keys.enter=false;
     keys.fire=false;
@@ -2222,7 +2240,7 @@ function drawWin(){
     pergamino(78,40,324,168);$.save();$.textAlign='center';$.font='bold 30px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Victoria!',W/2,78);
     $.font='bold 13px '+FT;$.fillStyle='#2b1708';['Has llegado a las puertas de Santa Fe.','Las Capitulaciones están a salvo.','El 2 de enero de 1492 se entregó Granada','y aquí firmó Colón el viaje que cambió el mundo.'].forEach((l,i)=>$.fillText(l,W/2,102+i*18));
     $.font='bold 18px '+FT;$.fillStyle='#1d4fa3';$.fillText('Puntos: '+score,W/2,190);pulsa('Toca la pantalla o pulsa Enter para jugar de nuevo',236);$.restore();
-    if(keys.enter||keys.fire){state='menu';currentLevel=1;keys.enter=false;keys.fire=false;}return;
+    if(sigueFin()){state='menu';currentLevel=1;keys.enter=false;keys.fire=false;}return;
   }
   $.fillStyle='rgba(0,0,0,0.88)';
   $.fillRect(0,0,W,H);
@@ -2272,7 +2290,7 @@ function drawWin(){
   
   $.restore();
   
-  if(keys.enter||keys.fire){
+  if(sigueFin()){
     state='menu';
     currentLevel=1;
     keys.enter=false;
@@ -2332,11 +2350,11 @@ requestAnimationFrame(loop);
 <script>
 /* Aviso de novedades: sale una sola vez en cada dispositivo */
 (function(){
-  var K='cab-novedad',ID='2026-12-29-alhambra';
+  var K='cab-novedad',ID='2026-12-29-final';
   try{if(localStorage.getItem(K)===ID)return;}catch(e){return;}
   var d=document.createElement('div');d.setAttribute('role','status');
   d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;width:max-content;max-width:calc(100% - 28px);background:#fff8e6;color:#2a1c3a;border:2px solid #2a1c3a;border-radius:14px;padding:10px 14px;font:14px/1.35 Arial,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 8px 22px rgba(0,0,0,.35)';
-  d.innerHTML='<span><b>Novedad:</b> ahora verás la Alhambra, el Partal y el arco de Santa Fe.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
+  d.innerHTML='<span><b>Novedad:</b> al vencer a Boabdil, camina hasta el arco de Santa Fe para ver el final.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
   function fuera(){try{localStorage.setItem(K,ID);}catch(e){}d.remove();}
   d.querySelector('button').onclick=fuera;setTimeout(fuera,9000);
   document.body.appendChild(d);
