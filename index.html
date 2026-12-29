@@ -636,7 +636,7 @@ function genLevel(){
     const hIdx=Math.floor(Math.random()*cfg.platformHeight.length);
     fl.push({x:x,y:cfg.platformHeight[hIdx],w:50+Math.random()*30});
   }
-  for(const f of fl)platforms.push({x:f.x,y:f.y,w:f.w,h:11,type:'float'});
+  for(const f of fl)if(currentLevel<3||(f.x+f.w<LEVEL_W-225&&(f.x+f.w<PARTAL_X-95||f.x>PARTAL_X+115||f.y<80)))platforms.push({x:f.x,y:f.y,w:f.w,h:11,type:'float'});
 
   for(let i=0;i<cfg.enemyCount;i++){
     const x=300+i*((LEVEL_W-600)/cfg.enemyCount)+Math.random()*50;
@@ -665,7 +665,7 @@ function genLevel(){
       2:[['olive',30],['tent',32],['banner',40],['hay',14],['cross',26],['barrel',16],['torch',22]],
       3:[['banner',40],['torch',22],['barrel',16],['poplar',54],['torch',22],['banner',40]]}[Math.min(currentLevel,3)];
     let k=0;
-    for(let x=50+Math.random()*60;x<LEVEL_W-320;x+=60+Math.random()*150){const d=lista[k++%lista.length];decorations.push({x,y:GROUND_Y-d[1],type:d[0]});}
+    for(let x=50+Math.random()*60;x<LEVEL_W-320;x+=60+Math.random()*150){const d=lista[k++%lista.length];if(currentLevel>=3&&Math.abs(x-PARTAL_X)<140)continue;decorations.push({x,y:GROUND_Y-d[1],type:d[0]});}
     decorations.sort((a,b)=>a.y-b.y);
     const textos={1:['Año 1491. Los Reyes Católicos acampan\nen la Vega, frente a Granada.','Un incendio destruyó el campamento.\nEn su lugar se levantó una ciudad: Santa Fe.','Al fondo, la Alhambra: el palacio\nde los reyes nazaríes de Granada.'],
       2:['Santa Fe se trazó en forma de cruz:\ndos calles principales y cuatro puertas.','Noviembre de 1491: se firman las Capitulaciones\npara la entrega de Granada.','El 2 de enero de 1492, Boabdil entregó\nlas llaves de Granada.'],
@@ -1753,11 +1753,11 @@ function drawFx(){
 const HJ={cab:[13,41,41,.484,.992],camisa:[13,41,41,.484,.992],esq:[8,38.4,34.6,.431,.983],fan:[6,33.6,35.7,.5,.95],mur:[6,33,24.7,.5,.5],dra:[12,53,47.7,.51,.937],boa:[8,61,57.2,.434,.982],
   cofre:[2,27,27,.5,.955],moneda:[8,13,13,.5,.5],objs:[6,16,16,.5,.5],hacha:[1,24,24,.5,.5],lanza:[1,30,9,.5,.5],bola:[4,20,20,.5,.5],
   tienda:[2,67,64,.5,1],estand:[6,21,55,.3,1],barril:[1,20,22.5,.5,1],paja:[1,33,19,.5,1],chopo:[2,25,78,.5,1],cipres:[1,19,76,.5,1],olivo:[2,50,44.4,.5,1],antorcha:[1,10,27.5,.5,1],cruz:[1,25,37.5,.5,1],cartel:[1,26,26,.5,1],
-  castillo:[1,240,150,.5,.995],pl0:[1,69,30.4,.5,.267],pl1:[1,69,30.4,.5,.267],pl2:[1,69,30.4,.5,.267],g0:[1,480,63],g1:[1,480,63],g2:[1,480,63],fondo0:[1,620,270],fondo1:[1,620,270],fondo2:[1,620,270],cerca0:[1,1000,120],cerca1:[1,1000,120],cerca2:[1,1000,120],bruma:[1,512,96]};
+  arco:[1,166,170,.5,.995],partal:[1,231,120,.5,.965],alhambra:[1,318,137,.5,1],pl0:[1,69,30.4,.5,.267],pl1:[1,69,30.4,.5,.267],pl2:[1,69,30.4,.5,.267],g0:[1,480,63],g1:[1,480,63],g2:[1,480,63],fondo0:[1,620,270],fondo1:[1,620,270],fondo2:[1,620,270],cerca0:[1,1000,120],cerca1:[1,1000,120],cerca2:[1,1000,120],bruma:[1,512,96]};
 let GX=null;const LZ={};
 (function(){
   const im={},ns=Object.keys(HJ);let n=0;
-  ns.forEach(k=>{const i=new Image();i.onload=()=>{im[k]=i;if(++n===ns.length)GX=im;};i.onerror=()=>{};i.src='img/'+k+'.webp?v=1';});
+  ns.forEach(k=>{const i=new Image();i.onload=()=>{im[k]=i;if(++n===ns.length)GX=im;};i.onerror=()=>{};i.src='img/'+k+'.webp?v=2';});
   const halo=(r,g,b,d)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,`rgba(${r},${g},${b},1)`);q.addColorStop(d,`rgba(${r},${g},${b},.42)`);q.addColorStop(1,`rgba(${r},${g},${b},0)`);x.fillStyle=q;x.fillRect(0,0,64,64);return c;};
   LZ.fuego=halo(255,160,60,.3);LZ.oro=halo(255,215,110,.3);LZ.luna=halo(190,215,255,.4);LZ.azul=halo(120,190,255,.35);LZ.rojo=halo(255,90,40,.3);LZ.humo=halo(176,184,206,.55);LZ.polvo=halo(150,134,116,.55);LZ.negro=halo(4,6,20,.5);
 })();
@@ -1773,6 +1773,7 @@ function sueloBajo(o){let y=GROUND_Y;for(const p of platforms)if(p.type==='float
 function fondo3D(){
   const n=Math.min(currentLevel,3)-1,q=camX*0.3;
   $.drawImage(GX['fondo'+n],-Math.min(140,camX*0.032),0,620,270);
+  if(n===0){const ax=236-Math.min(140,camX*0.032);luz('fuego',ax-10,118,150,0.20+0.02*Math.sin(frame*0.02));pinta('alhambra',0,ax,170,1);}
   if(n===0&&!ligero)for(let i=0;i<9;i++){const a=0.5*Math.sin(frame*0.04+i*1.9);if(a>0){$.fillStyle='rgba(255,255,255,'+a+')';$.beginPath();$.arc((i*57.7)%W,8+(i*29)%80,0.8,0,6.3);$.fill();}}
   bruma(n===2?118:134,96,0.12,[0.32,0.24,0.6][n],0.1);
   const im=GX['cerca'+n],y=112;
@@ -1788,7 +1789,7 @@ function dibujar3D(){
   const n=Math.min(currentLevel,3)-1,ve=(x,m)=>x>camX-m&&x<camX+W+m;
   // decorado del camino
   const nom={tent:'tienda',banner:'estand',barrel:'barril',hay:'paja',poplar:n===2?'cipres':'chopo',olive:'olivo',torch:'antorcha',cross:'cruz'};
-  if(currentLevel>=3)pinta('castillo',0,LEVEL_W-170,GROUND_Y+3,1,1);
+  if(currentLevel>=3){if(ve(PARTAL_X,130))partal3();const ax=LEVEL_W-132;if(ve(ax,100)){pinta('arco',0,ax,GROUND_Y+3,1);luz('fuego',ax-26,GROUND_Y-49,30,0.42);luz('fuego',ax+26,GROUND_Y-49,30,0.42);}}
   for(const d of decorations){
     const k=nom[d.type],h=HJ[k],x=d.x+10;if(!h||!ve(x,60))continue;
     sombra3(x,GROUND_Y+1,h[1]*0.36,0.3);
@@ -1819,6 +1820,19 @@ function dibujar3D(){
   if(!P.dead)jugador3();
   for(const pr of projectiles)proyectil3(pr);
   particulas3();
+}
+// El Partal con su alberca: el agua refleja el edificio y se mueve
+const PARTAL_X=3700;
+function partal3(){
+  const x=PARTAL_X,y=GROUND_Y-19,h=HJ.partal,g=GX.partal,n=18;
+  luz('fuego',x+28,y-26,95,0.22+0.02*Math.sin(frame*0.05));pinta('partal',0,x,y,1);
+  for(let i=0;i<n;i++){
+    const t=(i+0.5)/n,Y=y+i,m=88+t*20,dx=Math.sin(frame*0.06+i*0.9)*(0.5+t*2.4),sy=g.height*(0.955-t*0.86);
+    $.fillStyle='rgb('+(20+t*10|0)+','+(38+t*14|0)+','+(74+t*20|0)+')';$.fillRect(x-m,Y,m*2,1.15);
+    $.globalAlpha=0.85-t*0.25;const q=m*2/h[1]*g.width;$.drawImage(g,Math.max(0,(g.width-q)/2),sy,Math.min(q,g.width),g.height*0.05,x-m+dx,Y,m*2,1.15);$.globalAlpha=1;
+  }
+  if(!ligero)for(let i=0;i<9;i++){const a=Math.sin(frame*0.05+i*2.3);if(a>0){$.fillStyle='rgba(255,226,160,'+a*0.6+')';$.fillRect(x-80+((i*47+frame*0.05)%160),y+2+(i*5)%11,5+a*7,0.6);}}
+  $.fillStyle='#c9b79c';$.fillRect(x-112,y-1.6,224,1.8);$.fillStyle='#8f7f72';$.fillRect(x-114,GROUND_Y-1.6,228,2.6);
 }
 function fuego3(x,y,s){
   const f=0.9+0.1*Math.sin(frame*0.31+x)+0.06*Math.sin(frame*0.53+x*2);luz('fuego',x,y,40*s*f,0.42);luz('oro',x,y,13*s,0.75);
@@ -1964,7 +1978,7 @@ function drawLore(){
 
 function menu3(){
   paisaje(1,menuAnim*0.35,0);
-  luz('fuego',W-74,GROUND_Y-40,90,0.3);pinta('castillo',0,W-74,GROUND_Y+3,1,0.72);
+  luz('fuego',W-74,GROUND_Y-40,90,0.3);pinta('arco',0,W-68,GROUND_Y+3,1,0.8);
   sombra3(74,GROUND_Y+2,30,0.4);luz('luna',74,GROUND_Y-60,80,0.28);pinta('cab',2+((menuAnim*0.13|0)%8),74,GROUND_Y+4,1,2.9);
   bruma(176,70,1,0.3,-0.2);
   const g=$.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(8,10,40,.5)');g.addColorStop(.5,'rgba(8,10,40,.05)');g.addColorStop(1,'rgba(8,10,40,.35)');$.fillStyle=g;$.fillRect(0,0,W,H);
@@ -2203,7 +2217,7 @@ function drawGO(){
 
 function drawWin(){
   if(GX){
-    menuAnim++;frame++;paisaje(3,900,0.1);pinta("castillo",0,W-52,GROUND_Y+3,1,0.8);pinta("cab",menuAnim%60<30?10:0,44,GROUND_Y+3,1,1.9);
+    menuAnim++;frame++;paisaje(3,900,0.1);pinta("arco",0,W-46,GROUND_Y+3,1,0.9);pinta("cab",menuAnim%60<30?10:0,44,GROUND_Y+3,1,1.9);
     for(let i=0;i<26;i++){const t=(menuAnim*0.6+i*31)%(H+20);luz('oro',(i*71.3+Math.sin(t*0.03+i)*14)%W,t-10,5,0.8);}
     pergamino(78,40,324,168);$.save();$.textAlign='center';$.font='bold 30px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Victoria!',W/2,78);
     $.font='bold 13px '+FT;$.fillStyle='#2b1708';['Has llegado a las puertas de Santa Fe.','Las Capitulaciones están a salvo.','El 2 de enero de 1492 se entregó Granada','y aquí firmó Colón el viaje que cambió el mundo.'].forEach((l,i)=>$.fillText(l,W/2,102+i*18));
@@ -2318,11 +2332,11 @@ requestAnimationFrame(loop);
 <script>
 /* Aviso de novedades: sale una sola vez en cada dispositivo */
 (function(){
-  var K='cab-novedad',ID='2026-12-29-noche';
+  var K='cab-novedad',ID='2026-12-29-alhambra';
   try{if(localStorage.getItem(K)===ID)return;}catch(e){return;}
   var d=document.createElement('div');d.setAttribute('role','status');
   d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;width:max-content;max-width:calc(100% - 28px);background:#fff8e6;color:#2a1c3a;border:2px solid #2a1c3a;border-radius:14px;padding:10px 14px;font:14px/1.35 Arial,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 8px 22px rgba(0,0,0,.35)';
-  d.innerHTML='<span><b>Novedad:</b> ¡el caballero estrena aventura de noche, con luna, lluvia y niebla!</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
+  d.innerHTML='<span><b>Novedad:</b> ahora verás la Alhambra, el Partal y el arco de Santa Fe.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
   function fuera(){try{localStorage.setItem(K,ID);}catch(e){}d.remove();}
   d.querySelector('button').onclick=fuera;setTimeout(fuera,9000);
   document.body.appendChild(d);
