@@ -2057,10 +2057,15 @@ function drawLore(){
   }
 }
 
+function sueloDelante(n,cx){for(let X=-(cx%480);X<W;X+=480)$.drawImage(GX['g'+(n-1)],X,GROUND_Y-8,480,63);}
+// portada: el caballero camina, el arco llega con el suelo y, al tenerlo delante, se para
+let menuIni=0,menuUlt=-9;
 function menu3(){
-  paisaje(1,menuAnim*0.35,0);
-  luz('fuego',W-74,GROUND_Y-40,90,0.3);pinta('arco',0,W-84,GROUND_Y+3,1,0.78);
-  sombra3(74,GROUND_Y+2,30,0.4);luz('luna',74,GROUND_Y-60,80,0.28);pinta('cab',2+((menuAnim*0.13|0)%8),74,GROUND_Y+4,1,2.05);
+  if(menuAnim-menuUlt>1||menuAnim<menuUlt)menuIni=menuAnim;menuUlt=menuAnim;
+  const quieto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,u=quieto?1:Math.min(1,(menuAnim-menuIni)/460),d=340*(1-Math.pow(1-u,1.5)),ax=W-84+340-d;
+  paisaje(1,d,0);
+  luz('fuego',ax+10,GROUND_Y-40,90,0.3);pinta('arco',0,ax,GROUND_Y+3,1,0.78);sueloDelante(1,d);
+  sombra3(74,GROUND_Y+2,30,0.4);luz('luna',74,GROUND_Y-60,80,0.28);pinta('cab',u<0.985?2+((d*0.15|0)%8):(menuAnim%90<45?0:1),74,GROUND_Y+4,1,2.05);
   bruma(176,70,1,0.3,-0.2);
   const g=$.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(8,10,40,.5)');g.addColorStop(.5,'rgba(8,10,40,.05)');g.addColorStop(1,'rgba(8,10,40,.35)');$.fillStyle=g;$.fillRect(0,0,W,H);
   $.save();$.textAlign='center';
@@ -2298,7 +2303,7 @@ function drawGO(){
 
 function drawWin(){
   if(GX){
-    menuAnim++;frame++;paisaje(3,900,0.1);pinta("arco",0,W-70,GROUND_Y+3,1,0.8);pinta("cab",menuAnim%60<30?10:0,44,GROUND_Y+3,1,1.35);
+    menuAnim++;frame++;paisaje(3,900,0.1);pinta("arco",0,W-70,GROUND_Y+3,1,0.8);sueloDelante(3,900);pinta("cab",menuAnim%60<30?10:0,44,GROUND_Y+3,1,1.35);
     for(let i=0;i<26;i++){const t=(menuAnim*0.6+i*31)%(H+20);luz('oro',(i*71.3+Math.sin(t*0.03+i)*14)%W,t-10,5,0.8);}
     pergamino(78,40,324,168);$.save();$.textAlign='center';$.font='bold 30px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Victoria!',W/2,78);
     $.font='bold 13px '+FT;$.fillStyle='#2b1708';['Has llegado a las puertas de Santa Fe.','Las Capitulaciones están a salvo.','El 2 de enero de 1492 se entregó Granada','y aquí firmó Colón el viaje que cambió el mundo.'].forEach((l,i)=>$.fillText(l,W/2,102+i*18));
