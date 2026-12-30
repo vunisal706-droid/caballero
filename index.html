@@ -648,7 +648,7 @@ function genLevel(){
     const hIdx=Math.floor(Math.random()*cfg.platformHeight.length);
     fl.push({x:x,y:cfg.platformHeight[hIdx],w:50+Math.random()*30});
   }
-  for(const f of fl)if(currentLevel<3||(f.x+f.w<LEVEL_W-225&&(f.x+f.w<PARTAL_X-95||f.x>PARTAL_X+115||f.y<80)))platforms.push({x:f.x,y:f.y,w:f.w,h:11,type:'float'});
+  for(const f of fl)if(currentLevel<3||(f.x>1200&&f.x+f.w<LEVEL_W-225&&(f.x+f.w<PARTAL_X-95||f.x>PARTAL_X+115||f.y<80)))platforms.push({x:f.x,y:f.y,w:f.w,h:11,type:'float'});
 
   for(let i=0;i<cfg.enemyCount;i++){
     const x=300+i*((LEVEL_W-600)/cfg.enemyCount)+Math.random()*50;
@@ -1809,11 +1809,11 @@ function drawFx(){
 const HJ={cab:[13,65.3,55,.392,.93],neg:[13,108.4,87.7,.365,.941],llama:[6,150,84,.036,.5],ola:[6,40,45.5,.5,.973],camisa:[13,41,41,.484,.992],esq:[8,38.4,34.6,.431,.983],fan:[6,33.6,35.7,.5,.95],mur:[6,33,24.7,.5,.5],dra:[12,150,120,.53,.96],boa:[8,61,57.2,.434,.982],
   cofre:[2,27,27,.5,.955],moneda:[8,13,13,.5,.5],objs:[6,16,16,.5,.5],hacha:[1,24,24,.5,.5],lanza:[1,30,9,.5,.5],bola:[4,20,20,.5,.5],
   tienda:[2,67,64,.5,1],estand:[6,21,55,.3,1],barril:[1,20,22.5,.5,1],paja:[1,33,19,.5,1],chopo:[2,25,78,.5,1],cipres:[1,19,76,.5,1],olivo:[2,50,44.4,.5,1],antorcha:[1,10,27.5,.5,1],cruz:[1,25,37.5,.5,1],cartel:[1,26,26,.5,1],
-  arco:[1,238,212.4,.5,.962],partal:[1,231,120,.5,.965],pl0:[1,69,30.4,.5,.267],pl1:[1,69,30.4,.5,.267],pl2:[1,69,30.4,.5,.267],g0:[1,480,63],g1:[1,480,63],g2:[1,480,63],fondo0:[1,620,270],fondo1:[1,620,270],fondo2:[1,620,270],medio0a:[1,199,87],medio0b:[1,366,81.3],medio1a:[1,484,132.5],medio1b:[1,484,108.7],medio2a:[1,215,109.4],bruma:[1,512,96]};
+  arco:[1,238,212.4,.5,.962],partal:[1,231,120,.5,.965],pl0:[1,69,30.4,.5,.267],pl1:[1,69,30.4,.5,.267],pl2:[1,69,30.4,.5,.267],g0:[1,480,63],g1:[1,480,63],g2:[1,480,63],fondo0:[1,620,270],fondo1:[1,620,270],fondo2:[1,984.4,270],medio0a:[1,199,87],medio0b:[1,366,81.3],medio1a:[1,484,132.5],medio1b:[1,484,108.7],medio2a:[1,215,109.4],medio0c:[1,477,103],medio0d:[1,464,127],medio2b:[1,484,116.6],bruma:[1,512,96]};
 let GX=null;const LZ={};
 (function(){
   const im={},ns=Object.keys(HJ);let n=0;
-  ns.forEach(k=>{const i=new Image();i.onload=()=>{im[k]=i;if(++n===ns.length)GX=im;};i.onerror=()=>{};i.src='img/'+k+'.webp?v=4';});
+  ns.forEach(k=>{const i=new Image();i.onload=()=>{im[k]=i;if(++n===ns.length)GX=im;};i.onerror=()=>{};i.src='img/'+k+'.webp?v=6';});
   const halo=(r,g,b,d)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,`rgba(${r},${g},${b},1)`);q.addColorStop(d,`rgba(${r},${g},${b},.42)`);q.addColorStop(1,`rgba(${r},${g},${b},0)`);x.fillStyle=q;x.fillRect(0,0,64,64);return c;};
   LZ.fuego=halo(255,160,60,.3);LZ.oro=halo(255,215,110,.3);LZ.luna=halo(190,215,255,.4);LZ.azul=halo(120,190,255,.35);LZ.rojo=halo(255,90,40,.3);LZ.humo=halo(176,184,206,.55);LZ.polvo=halo(150,134,116,.55);LZ.negro=halo(4,6,20,.5);
 })();
@@ -1826,10 +1826,12 @@ function pinta(k,f,x,y,dir,ex,ey){
 }
 function sombra3(x,y,r,a){$.fillStyle='rgba(4,6,20,'+a+')';$.beginPath();$.ellipse(x,y+0.8,r,Math.max(1.4,r*0.17),0,0,6.3);$.fill();}
 function sueloBajo(o){let y=GROUND_Y;for(const p of platforms)if(p.type==='float'&&o.x+o.w>p.x&&o.x<p.x+p.w&&p.y>=o.y+o.h-3&&p.y<y)y=p.y;return y;}
-const MEDIOS=[['medio0a','medio0b'],['medio1a','medio1b'],['medio2a']];
+const PLAZA=1150;
+const MEDIOS=[['medio0c','medio0a','medio0d','medio0b'],['medio1a','medio1b'],['medio2b']];
 function fondo3D(){
   const n=Math.min(currentLevel,3)-1,q=camX*0.3;
-  $.drawImage(GX['fondo'+n],-Math.min(140,camX*0.032),0,620,270);
+  // en Santa Fe se empieza en la plaza de la iglesia; al dejarla atrás aparecen la sierra y la Alhambra
+  $.drawImage(GX['fondo'+n],n===2?-(camX<PLAZA?camX*350/PLAZA:350+(camX-PLAZA)*0.045):-Math.min(140,camX*0.032),0,HJ['fondo'+n][1],270);
   if(n===0&&!ligero)for(let i=0;i<9;i++){const a=0.5*Math.sin(frame*0.04+i*1.9);if(a>0){$.fillStyle='rgba(255,255,255,'+a+')';$.beginPath();$.arc((i*57.7)%W,8+(i*29)%80,0.8,0,6.3);$.fill();}}
   bruma(n===2?118:134,96,0.12,[0.32,0.24,0.6][n],0.1);
   // campamento y murallas, a media distancia: las láminas se alternan y se solapan un poco
@@ -1846,7 +1848,7 @@ function dibujar3D(){
   const n=Math.min(currentLevel,3)-1,ve=(x,m)=>x>camX-m&&x<camX+W+m;
   // decorado del camino
   const nom={tent:'tienda',banner:'estand',barrel:'barril',hay:'paja',poplar:n===2?'cipres':'chopo',olive:'olivo',torch:'antorcha',cross:'cruz'};
-  if(currentLevel>=3){if(ve(PARTAL_X,130))partal3();const ax=LEVEL_W-132;if(ve(ax,100)){pinta('arco',0,ax,GROUND_Y+3,1);luz('fuego',ax-36,GROUND_Y-40,42,0.34);luz('fuego',ax+36,GROUND_Y-40,42,0.34);luz('oro',ax,GROUND_Y-22,34,0.4);}}
+  if(currentLevel>=3){if(ve(PARTAL_X,130))partal3();const ax=LEVEL_W-132;if(ve(ax,460)){for(const X of[ax-320,ax-116,ax+112])$.drawImage(GX.medio2a,X,GROUND_Y+3-109.4,215,109.4);pinta('arco',0,ax,GROUND_Y+3,1);luz('fuego',ax-36,GROUND_Y-40,42,0.34);luz('fuego',ax+36,GROUND_Y-40,42,0.34);luz('oro',ax,GROUND_Y-22,34,0.4);}}
   for(const d of decorations){
     const k=nom[d.type],h=HJ[k],x=d.x+10;if(!h||!ve(x,60))continue;
     sombra3(x,GROUND_Y+1,h[1]*0.36,0.3);
@@ -2411,11 +2413,11 @@ requestAnimationFrame(loop);
 <script>
 /* Aviso de novedades: sale una sola vez en cada dispositivo */
 (function(){
-  var K='cab-novedad',ID='2026-12-30-laminas';
+  var K='cab-novedad',ID='2026-12-30-iglesia';
   try{if(localStorage.getItem(K)===ID)return;}catch(e){return;}
   var d=document.createElement('div');d.setAttribute('role','status');
   d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;width:max-content;max-width:calc(100% - 28px);background:#fff8e6;color:#2a1c3a;border:2px solid #2a1c3a;border-radius:14px;padding:10px 14px;font:14px/1.35 Arial,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 8px 22px rgba(0,0,0,.35)';
-  d.innerHTML='<span><b>Novedad:</b> paisajes nuevos: la Alhambra de noche, el campamento y las murallas de Santa Fe.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
+  d.innerHTML='<span><b>Novedad:</b> paisajes nuevos: la Alhambra de noche, el molino de la Vega y la iglesia de Santa Fe.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
   function fuera(){try{localStorage.setItem(K,ID);}catch(e){}d.remove();}
   d.querySelector('button').onclick=fuera;setTimeout(fuera,9000);
   document.body.appendChild(d);
