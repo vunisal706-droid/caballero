@@ -608,7 +608,7 @@ let currentLevelName='NIVEL 1: LA VEGA DE GRANADA';
 function genLevel(){
   finalLibre=0;finEstado='';puertas=[];objetos=[];cortina=0;entra=0;oscuro=0;
   platforms=[];enemies=[];projectiles=[];particles=[];pickups=[];chests=[];decorations=[];signs=[];
-  if(currentLevel===4){genEscuela();showLevelMessage();return;}
+  if(currentLevel===4){genEscuela();showLevelMessage();if(!fachada)levelMessageTimer=0;return;}
 
   const levelConfig={
     1:{
@@ -933,6 +933,7 @@ function update(){
     pr.y+=pr.vy;
     pr.life--;
     
+    if(pr.tinta&&!pr.ola&&pr.y+pr.h>GROUND_Y){spawnParts(pr.x+4,GROUND_Y-2,6,'#6f7cff');pr.life=0;}
     if(pr.life<=0||pr.y>H+20||pr.x<0||pr.x>LEVEL_W){
       projectiles.splice(i,1);
       continue;
@@ -1276,7 +1277,7 @@ function draw(){
   }
   
   if(isTransitioning){
-    $.fillStyle='rgba(8,10,36,.6)';
+    const nt=$.createLinearGradient(0,0,0,H);nt.addColorStop(0,'#0a0e2c');nt.addColorStop(1,'#1d1c44');$.fillStyle=nt;
     $.fillRect(0,0,W,H);
     $.font='bold 22px "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
     $.fillStyle='#ffd700';
@@ -2208,7 +2209,7 @@ function drawHUD(){
   // Cartel de nivel
   if(levelMessageTimer>0){
     const a=Math.max(0,Math.min(1,levelMessageTimer/25,(180-levelMessageTimer)/14+0.2));
-    $.save();$.globalAlpha=a;
+    $.save();$.globalAlpha=a;if(currentLevel===4)$.translate(0,-18);
     const g=$.createLinearGradient(0,0,W,0);g.addColorStop(0,'rgba(16,12,28,0)');g.addColorStop(0.2,'rgba(16,12,28,.82)');g.addColorStop(0.8,'rgba(16,12,28,.82)');g.addColorStop(1,'rgba(16,12,28,0)');
     $.fillStyle=g;$.fillRect(0,46,W,34);$.fillStyle='rgba(255,216,74,.8)';$.fillRect(110,46,W-220,1);$.fillRect(110,79,W-220,1);
     $.textAlign='center';$.font='bold 17px "Segoe UI",Roboto,Arial,sans-serif';textoBorde(currentLevelName,W/2,69,'#ffd84a');
@@ -2504,7 +2505,7 @@ function drawWin(){
   if(GX){
     menuAnim++;frame++;paisaje(3,900,0.1);pinta("arco",0,W-70,GROUND_Y+3,1,0.8);sueloDelante(3,900);pinta("cab",menuAnim%60<30?10:0,44,GROUND_Y+3,1,1.35);
     for(let i=0;i<26;i++){const t=(menuAnim*0.6+i*31)%(H+20);luz('oro',(i*71.3+Math.sin(t*0.03+i)*14)%W,t-10,5,0.8);}
-    pergamino(78,40,324,168);$.save();$.textAlign='center';$.font='bold 30px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Victoria!',W/2,78);
+    pergamino(66,40,348,168);$.save();$.textAlign='center';$.font='bold 30px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Victoria!',W/2,78);
     $.font='bold 13px '+FT;$.fillStyle='#2b1708';['Has llegado a las puertas de Santa Fe.','Las Capitulaciones están a salvo.','El 2 de enero de 1492 se entregó Granada','y aquí firmó Colón el viaje que cambió el mundo.'].forEach((l,i)=>$.fillText(l,W/2,102+i*18));
     $.font='bold 18px '+FT;$.fillStyle='#1d4fa3';$.fillText('Puntos: '+score,W/2,190);pulsa('Toca la pantalla o pulsa Enter para jugar de nuevo',236);$.restore();
     if(sigueFin()){state='menu';currentLevel=1;keys.enter=false;keys.fire=false;}return;
@@ -2617,7 +2618,7 @@ requestAnimationFrame(loop);
 <script>
 /* Aviso de novedades: sale una sola vez en cada dispositivo */
 (function(){
-  var K='cab-novedad',ID='2026-12-31-fachada';
+  var K='cab-novedad',ID='2026-12-31-pergamino';
   try{if(localStorage.getItem(K)===ID)return;}catch(e){return;}
   var d=document.createElement('div');d.setAttribute('role','status');
   d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;width:max-content;max-width:calc(100% - 28px);background:#fff8e6;color:#2a1c3a;border:2px solid #2a1c3a;border-radius:14px;padding:10px 14px;font:14px/1.35 Arial,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 8px 22px rgba(0,0,0,.35)';
