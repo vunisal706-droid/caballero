@@ -594,7 +594,8 @@ function showLevelMessage(){
   const messages={
     1:'NIVEL 1: LA VEGA DE GRANADA',
     2:'NIVEL 2: CAMINO A SANTA FE', 
-    3:'NIVEL 3: EL CASTILLO REAL'
+    3:'NIVEL 4: EL CASTILLO REAL',
+    4:'NIVEL 3: LA ESCUELA CAPITULACIONES'
   };
   const msg=messages[currentLevel]||'NIVEL '+currentLevel;
   levelMessageTimer=180;
@@ -605,8 +606,9 @@ let levelMessageTimer=0;
 let currentLevelName='NIVEL 1: LA VEGA DE GRANADA';
 
 function genLevel(){
-  finalLibre=0;finEstado='';
+  finalLibre=0;finEstado='';puertas=[];objetos=[];cortina=0;entra=0;oscuro=0;
   platforms=[];enemies=[];projectiles=[];particles=[];pickups=[];chests=[];decorations=[];signs=[];
+  if(currentLevel===4){genEscuela();showLevelMessage();return;}
 
   const levelConfig={
     1:{
@@ -677,7 +679,7 @@ function genLevel(){
       2:[['olive',30],['tent',32],['banner',40],['hay',14],['cross',26],['barrel',16],['torch',22]],
       3:[['banner',40],['torch',22],['barrel',16],['poplar',54],['torch',22],['banner',40]]}[Math.min(currentLevel,3)];
     let k=0;
-    for(let x=50+Math.random()*60;x<LEVEL_W-320;x+=60+Math.random()*150){const d=lista[k++%lista.length];if(currentLevel>=3&&Math.abs(x-PARTAL_X)<140)continue;decorations.push({x,y:GROUND_Y-d[1],type:d[0]});}
+    for(let x=50+Math.random()*60;x<LEVEL_W-320;x+=60+Math.random()*150){const d=lista[k++%lista.length];if(currentLevel===3&&Math.abs(x-PARTAL_X)<140)continue;decorations.push({x,y:GROUND_Y-d[1],type:d[0]});}
     decorations.sort((a,b)=>a.y-b.y);
     const textos={1:['Año 1491. Los Reyes Católicos acampan\nen la Vega, frente a Granada.','Un incendio destruyó el campamento.\nEn su lugar se levantó una ciudad: Santa Fe.','Al fondo, la Alhambra: el palacio\nde los reyes nazaríes de Granada.'],
       2:['Santa Fe se trazó en forma de cruz:\ndos calles principales y cuatro puertas.','Noviembre de 1491: se firman las Capitulaciones\npara la entrega de Granada.','El 2 de enero de 1492, Boabdil entregó\nlas llaves de Granada.'],
@@ -695,6 +697,12 @@ function mkE(x,y,type){
   switch(type){
     case 'skeleton':e.h=24;e.hp=1;e.vx=0.5;e.emerging=true;e.emergeY=y;e.y=y+18;break;
     case 'ghost':e.w=24;e.h=24;e.hp=3;e.patrolRange=180;break;
+    case 'lobo':e.w=38;e.h=26;e.hp=2;e.vx=1.05;break;
+    case 'golem':e.w=28;e.h=42;e.hp=5;e.vx=0.42;break;
+    case 'escriba':e.w=24;e.h=32;e.hp=3;e.patrolRange=180;break;
+    case 'sombra':e.w=24;e.h=34;e.hp=4;e.patrolRange=150;break;
+    case 'gargola':e.w=26;e.h=20;e.hp=1;e.vx=-1.7;break;
+    case 'tinta':e.w=58;e.h=62;e.hp=24;e.vx=0.55;break;
     case 'bat':e.w=18;e.h=12;e.hp=1;e.vx=-2;break;
     case 'wyvern':e.w=32;e.h=28;e.hp=5;break;
     case 'boabdil':e.w=48;e.h=48;e.hp=20;e.vx=1.2;break;
@@ -777,6 +785,7 @@ function update(){
   }
   
   frame++;
+  if(currentLevel===4&&pausaEscuela())return;
 
   if(!P.dead){
     P.vx=0;
@@ -824,7 +833,8 @@ function update(){
       camX=0;
     }
     if(P.x<0)P.x=0;
-    if(P.x>LEVEL_W-P.w)P.x=LEVEL_W-P.w;
+    if(P.x>anchoN()-P.w)P.x=anchoN()-P.w;
+    if(currentLevel===4)pasoEscuela();
     if(finalLibre){finalLibre++;P.invuln=Math.max(P.invuln,0);if(finalLibre>40&&P.x+P.w/2>=LEVEL_W-134&&P.onGround){finalLibre=0;state='victory';sfxFin();return;}}
     if(P.y>H+60)pDeath();
 
@@ -942,17 +952,22 @@ function update(){
             e.dead=true;
             if(e.boss)score+=5000;
             else if(e.type==='boabdil')score+=5000;
-            else if(e.type==='ghost')score+=500;
+            else if(e.type==='ghost'||e.type==='escriba'||e.type==='sombra'||e.type==='golem')score+=500;
+            else if(e.type==='lobo')score+=200;
             else if(e.type==='wyvern')score+=300;
             else score+=100;
             
             vencido(e);
+            if(e.guarda){objetos.push({k:'llave',x:e.x+e.w/2,y:GROUND_Y-16});avisa('¡El guardián ha soltado una llave!\nCógela: abre la biblioteca secreta.');}
             
-            if(e.boss && currentLevel<maxLevels){
-              currentLevel++;
+            if(e.boss && currentLevel===4){
+              finEscuela=1;sfxFin();for(const o of enemies)if(!o.dead){o.dead=true;if(o.active)spawnParts(o.x+o.w/2,o.y+o.h/2,8,'#ffe07a');}
+              for(const q of projectiles)if(!q.player)q.x=-9999;
+            }else if(e.boss && currentLevel!==3){
+              siguiente();
               sfxFin();
               startNextLevel();
-            }else if(e.boss && currentLevel>=maxLevels){
+            }else if(e.boss){
               // Vencido el último jefe, queda llegar andando al arco de Santa Fe
               finalLibre=1;shake=8;
               for(const o of enemies)if(!o.dead){o.dead=true;if(o.active)spawnParts(o.x+o.w/2,o.y+o.h/2,8,'#ffe07a');}
@@ -1005,6 +1020,10 @@ function update(){
         }
         break;
 
+      case 'lobo':case 'golem':andaEscuela(e);break;
+      case 'tinta':tintaJefe(e);break;
+
+      case 'escriba':case 'sombra':
       case 'ghost':{
         const dx=P.x-e.x,dy=P.y-e.y,d=Math.sqrt(dx*dx+dy*dy)||1;
         const distFS=Math.abs(e.x-e.spawnX);
@@ -1033,6 +1052,7 @@ function update(){
         break;
       }
 
+      case 'gargola':
       case 'bat':
         e.x+=e.vx;
         e.y+=Math.sin(e.anim*0.07)*1.2;
@@ -1121,7 +1141,7 @@ function update(){
   const ct=P.x-W/3;
   camX+=(ct-camX)*0.08;
   if(camX<0)camX=0;
-  if(camX>LEVEL_W-W)camX=LEVEL_W-W;
+  if(camX>anchoN()-W)camX=anchoN()-W;
   if(shake>0){
     shake*=0.9;
     if(shake<0.5)shake=0;
@@ -1241,12 +1261,14 @@ function draw(){
   drawChests();
   drawPks();
   drawProjs();
+  if(currentLevel===4)escuela2();
   drawEns();
   if(!P.dead)drawP();
   drawParts();
   }
   $.restore();
   if(GX)clima3D();else drawFx();
+  if(currentLevel===4)velosEscuela();
   
   if(flashTimer>0){
     $.fillStyle=GX?`rgba(255,236,200,${Math.min(0.16,flashTimer/40)})`:`rgba(255,255,255,${flashTimer/8})`;
@@ -1270,6 +1292,176 @@ function draw(){
   drawLore();
   drawMathQuiz();
   $.restore();
+}
+
+
+/* ═══════════ LA ESCUELA CAPITULACIONES ═══════════
+   Patio de noche → se entra por la puerta → tres zonas. Para salir hay que encontrar el pergamino:
+   1) el candil, para subir la escalera a oscuras  2) la llave del guardián, para abrir la biblioteca secreta */
+let fachada=true,entra=0,cortina=0,destino=0,finEscuela=0,oscuro=0,puertas=[],objetos=[],tiene={candil:0,llave:0,perga:0},avisoE=null;
+const ANCHO_PATIO=720,PUERTA_X=414,SALIDA_X=LEVEL_W-110;
+const AULAS=[[330,'Comedor'],[690,'3 años'],[830,'4 años'],[980,'5 años'],[1330,'1.º y 2.º'],[1840,'Secretaría'],[2120,'Dirección'],[2420,'3.º y 4.º'],[2620,'Lectura'],[4150,'5.º'],[4560,'6.º']];
+function nv3(){return currentLevel===4?(fachada?0:3):Math.min(currentLevel,3)-1;}
+function anchoN(){return currentLevel===4&&fachada?ANCHO_PATIO:LEVEL_W;}
+function siguiente(){currentLevel={1:2,2:4,4:3}[currentLevel]||3;if(currentLevel===4){fachada=true;tiene={candil:0,llave:0,perga:0};finEscuela=0;}}
+function avisa(t){if(avisoE&&avisoE.timer>40&&avisoE.text===t)return;for(const q of signs)q.timer=0;avisoE={x:-9999,text:t,shown:true,timer:250};signs.push(avisoE);}
+function genEscuela(){
+  platforms.push({x:0,y:GROUND_Y,w:LEVEL_W,h:60,type:'ground',color:'#6b5f55'});
+  if(fachada){
+    enemies.push(mkE(250,GROUND_Y-24,'skeleton'),mkE(330,70,'bat'));
+    signs.push({x:120,text:'¿Y si nuestro colegio ya existiera en 1492?\nEsta es la Escuela Capitulaciones. ¡Entra!',shown:false,timer:0});
+  }else{
+    puertas=[{x:1560,k:'escal',n:'Primera planta',pide:'candil',no:'La escalera está muy oscura.\nBusca un candil antes de subir.'},
+      {x:3000,k:'biblio',n:'',pide:'llave',no:'La biblioteca secreta está cerrada.\nEl guardián de libros tiene la llave.'},
+      {x:3960,k:'escal',n:'Última planta',pide:'perga',no:'No puedes irte sin el pergamino.\nEstá escondido en esta biblioteca.'}];
+    // estanterías: tres escalones fijos hasta el candil y hasta el pergamino; las demás, al azar
+    const fijas=[[1040,150,64],[1120,114,62],[1200,80,70],[3440,150,64],[3520,114,62],[3602,80,78]],lejos=(x,w)=>puertas.every(q=>Math.abs(x+w/2-q.x)>105)&&fijas.every(f=>x+w<f[0]-34||x>f[0]+f[2]+34);
+    for(const f of fijas)platforms.push({x:f[0],y:f[1],w:f[2],h:11,type:'float'});
+    for(let x=260;x<4020;x+=125+Math.random()*70){const w=52+Math.random()*26;const y=[150,110,150][Math.random()*3|0];if(lejos(x,w)&&(y<130||!AULAS.some(q=>Math.abs(x+w/2-q[0])<w/2+34)))platforms.push({x,y,w,h:11,type:'float'});}
+    objetos=[];if(!tiene.candil)objetos.push({k:'candil',x:1235,y:62});if(!tiene.perga)objetos.push({k:'perga',x:3641,y:56});
+    const pon=(a,b,n,L)=>{for(let i=0;i<n;i++){const t=L[i%L.length],x=a+(b-a)*(i+0.2+Math.random()*0.6)/n,e=mkE(x,t==='gargola'?55+Math.random()*70:t==='golem'?GROUND_Y-42:t==='lobo'?GROUND_Y-26:120+Math.random()*50,t);enemies.push(e);}};
+    pon(420,1460,6,['lobo','gargola','escriba']);pon(1760,2560,6,['escriba','lobo','gargola','golem']);pon(3130,3860,5,['sombra','escriba','sombra']);
+    if(!tiene.llave){const g=mkE(2760,GROUND_Y-42,'golem');g.hp=9;g.guarda=true;enemies.push(g);}
+    const j=mkE(4400,GROUND_Y-62,'tinta');j.boss=true;enemies.push(j);
+    for(const e of enemies)e.maxHp=e.hp;
+    const items=['coin','heart','armor','axe','fireball'];
+    for(const x of[220,560,900,1330,1700,2000,2330,2620,2890,3180,3380,3800,4080])chests.push({x,y:GROUND_Y-14,w:16,h:14,item:items[Math.random()*items.length|0],open:false});
+    const sala=(x,n)=>decorations.push({x:x-10,y:GROUND_Y-64,type:'aula',n});
+    AULAS.forEach(q=>sala(...q));
+    for(const x of[140,470,1140,1440,1690,1980,2270,2880,4060,4300,4480])decorations.push({x,y:GROUND_Y-22,type:'torch'});
+    [[600,'Antes de la imprenta, los libros se copiaban\na mano. Un solo libro costaba meses de trabajo.'],[2200,'En 1492 Antonio de Nebrija publicó\nla primera Gramática de la lengua castellana.'],[3260,'Los pergaminos se hacían con piel de animal.\n¡Aguantan cientos de años!']].forEach(q=>signs.push({x:q[0],text:q[1],shown:false,timer:0}));
+  }
+}
+// devuelve true mientras el caballero entra por la puerta o cambia de planta (todo lo demás espera)
+function pausaEscuela(){
+  if(entra){
+    entra++;P.vx=0;P.x+=(PUERTA_X-P.w/2-P.x)*0.2;P.anim+=0.12;
+    if(entra>58){entra=0;fachada=false;genLevel();P.x=60;P.y=GROUND_Y-P.h;P.vy=0;P.dir=1;camX=0;cortina=30;avisa('Busca el pergamino escondido en la escuela.\nPrimero necesitas un candil y una llave.');}
+    return true;
+  }
+  if(cortina>0){
+    cortina--;if(cortina===30&&destino){P.x=destino-P.w/2;P.y=GROUND_Y-P.h;P.vx=P.vy=0;camX=Math.max(0,Math.min(LEVEL_W-W,P.x-W/3));destino=0;projectiles.length=0;P.invuln=Math.max(P.invuln,50);}
+    return cortina>12;
+  }
+  return false;
+}
+function pasoEscuela(){
+  const cx=P.x+P.w/2;
+  if(fachada){if(Math.abs(cx-PUERTA_X)<7&&P.onGround){entra=1;projectiles.length=0;campana(392,0.2);campana(294,0.18,0.5);}return;}
+  for(const q of puertas){
+    const lado=q.lado||(q.lado=cx<q.x?-1:1),ahora=cx<q.x?-1:1;
+    if(ahora!==lado){
+      if(lado<0&&!tiene[q.pide]){P.x=q.x-P.w/2-3;avisa(q.no);sfxClick();break;}
+      q.lado=ahora;cortina=60;destino=q.x+ahora*52;sfxChest();
+      if(ahora>0){if(q.k==='biblio')avisa('¡Has abierto la biblioteca secreta!\nLa luz del candil te guía. Busca el pergamino.');else if(q.pide==='candil')avisa('Primera planta.\nEl guardián de libros esconde una llave.');else avisa('Última planta. ¡Cuidado!\nBorrón quiere manchar el pergamino.');}
+      break;
+    }
+  }
+  for(let i=objetos.length-1;i>=0;i--){const o=objetos[i];
+    if(Math.abs(cx-o.x)<17&&Math.abs(P.y+P.h/2-o.y)<24){objetos.splice(i,1);tiene[o.k]=1;score+=1000;sfxFin();spawnParts(o.x,o.y,16,'#ffd700');
+      avisa({candil:'¡Tienes el candil!\nYa puedes subir por la escalera oscura.',llave:'¡Tienes la llave!\nCorre a abrir la biblioteca secreta.',perga:'¡Has encontrado el pergamino!\nSal de la biblioteca y busca la salida.'}[o.k]);}}
+  const dentro=cx>3000&&cx<3960?1:0;oscuro+=(dentro-oscuro)*0.06;
+  if(finEscuela){finEscuela++;if(finEscuela>30&&Math.abs(cx-SALIDA_X)<12&&P.onGround){finEscuela=0;sfxFin();siguiente();startNextLevel();}}
+}
+// nadie cruza las puertas salvo el caballero
+function zonaDe(x){let z=0;for(const q of puertas)if(x>q.x)z++;return z;}
+function andaEscuela(e){
+  const cx=e.x+e.w/2,d=P.x+P.w/2-cx,z=e.zona===undefined?(e.zona=zonaDe(cx)):e.zona,cerca=zonaDe(P.x+P.w/2)===z&&Math.abs(d)<(e.type==='golem'?230:300);
+  if(cerca){if(Math.abs(d)>6)e.dir=d<0?-1:1;}else if(Math.abs(cx-e.spawnX)>120)e.dir=cx>e.spawnX?-1:1;
+  const nx=e.x+e.vx*e.dir*(cerca?1:0.5);if(zonaDe(nx+e.w/2)===z&&zonaDe(nx)===z&&zonaDe(nx+e.w)===z)e.x=nx;else e.dir*=-1;
+  if(e.type==='lobo'&&cerca&&e.suelo&&Math.abs(d)<95&&e.anim%110>100)e.vy=-4.2;
+  e.vy+=GRAV;e.y+=e.vy;e.suelo=false;if(e.y>GROUND_Y-e.h){e.y=GROUND_Y-e.h;e.vy=0;e.suelo=true;}
+}
+// Borrón: avisa hinchándose y lanza tres gotas en abanico o una ola de tinta que se salta
+function tintaJefe(e){
+  e.shootTimer++;const ri=e.hp>12?135:105,cx=e.x+e.w/2;e.dir=P.x+P.w/2<cx?-1:1;e.vy=0;e.y=GROUND_Y-e.h;
+  if(e.shootTimer<ri){e.x+=e.vx;if(e.x>e.spawnX+150){e.x=e.spawnX+150;e.vx=-Math.abs(e.vx);}if(e.x<e.spawnX-190){e.x=e.spawnX-190;e.vx=Math.abs(e.vx);}return;}
+  if(e.shootTimer===ri)sfxAviso();
+  if(e.shootTimer>=ri+45){
+    e.shootTimer=0;e.turno=!e.turno;const bx=cx+e.dir*26,by=e.y+20;sfxShoot();
+    if(Math.abs(P.x-cx)>330)return;
+    if(e.turno){const a=Math.atan2(P.y+P.h/2-by,P.x+P.w/2-bx);for(const k of[-0.32,0,0.32])projectiles.push({x:bx-5,y:by-5,vx:Math.cos(a+k)*2.5,vy:Math.sin(a+k)*2.5,w:9,h:9,player:false,tinta:true,life:130});}
+    else projectiles.push({x:bx-8,y:GROUND_Y-16,vx:e.dir*2.5,vy:0,w:16,h:16,player:false,ola:true,tinta:true,life:140});
+  }
+}
+/* ── dibujo ── */
+function rotulo(t,x,y,an){$.font='bold 9px '+FT;$.textAlign='center';const w=Math.max(an,$.measureText(t).width+10);rrect($,x-w/2,y-9.2,w,12.6,2.5,'#fff0c4','#4a2a10',1.2);$.fillStyle='#2b1708';$.fillText(t,x,y);$.textAlign='left';}
+function fondoEscuela(){
+  const ve=(x,m)=>x>camX-m&&x<camX+W+m;
+  if(fachada){
+    pinta('cole',0,PUERTA_X,GROUND_Y+3,1);
+    const f=0.03*Math.sin(frame*0.13);luz('fuego',PUERTA_X,GROUND_Y-22,70,0.42+f);luz('oro',PUERTA_X,GROUND_Y-14,34,0.4);
+    for(const x of[PUERTA_X-29.4,PUERTA_X+29.4])luz('fuego',x,GROUND_Y-35,24,0.5+f);for(const x of[505.6,571,637.5])luz('fuego',x,GROUND_Y-33,26,0.42+f);luz('fuego',PUERTA_X+44,GROUND_Y-160,34,0.34);
+    if(!entra){const m=Math.sin(frame*0.1)*2;$.fillStyle='#ffd84a';$.strokeStyle=OL;$.lineWidth=1;$.beginPath();$.moveTo(PUERTA_X-6,GROUND_Y-66+m);$.lineTo(PUERTA_X+6,GROUND_Y-66+m);$.lineTo(PUERTA_X,GROUND_Y-57+m);$.closePath();$.fill();$.stroke();}
+    return;
+  }
+  for(const d of decorations)if(d.type==='aula'&&ve(d.x+10,60)){pinta('puerta',0,d.x+10,GROUND_Y+2,1);rotulo(d.n,d.x+10,GROUND_Y-51,30);}
+  for(const q of puertas){if(!ve(q.x,70))continue;const ab=q.k==='biblio'&&tiene.llave;pinta(ab?'biblio2':q.k,0,q.x,GROUND_Y+2,1);
+    if(q.k==='escal')rotulo(q.n,q.x,GROUND_Y-89,42);if(q.k==='escal'){luz('fuego',q.x-34,GROUND_Y-56,26,0.4);luz('fuego',q.x+34,GROUND_Y-56,26,0.4);if(!tiene[q.pide]){$.fillStyle='rgba(4,4,14,.5)';$.fillRect(q.x-23,GROUND_Y-64,46,66);}}}
+  if(ve(SALIDA_X,70)){pinta('biblio2',0,SALIDA_X,GROUND_Y+2,1);if(finEscuela){luz('oro',SALIDA_X,GROUND_Y-40,70,0.7);}else{$.fillStyle='rgba(8,6,16,.85)';$.fillRect(SALIDA_X-22,GROUND_Y-68,44,70);for(let i=-2;i<=2;i++){$.fillStyle='#23222c';$.fillRect(SALIDA_X+i*8.4-1.2,GROUND_Y-78,2.4,80);}for(let i=0;i<5;i++)$.fillRect(SALIDA_X-22,GROUND_Y-70+i*16,44,2);}}
+  if(ve(3641,50)&&!tiene.perga)pinta('atril',0,3641,81,1,0.62);
+}
+function objetosEscuela(){
+  for(const o of objetos){const y=o.y+Math.sin(frame*0.07)*2.4;luz('oro',o.x,y,38,0.75+0.15*Math.sin(frame*0.1));pinta(o.k,0,o.x,y,1,0.95);
+    if(o.k==='candil')luz('fuego',o.x+9,y-4,13,0.9);
+    if(!ligero)for(let i=0;i<5;i++){const a=frame*0.03+i*1.257;luz('oro',o.x+Math.cos(a)*17,y+Math.sin(a)*11,3.4,0.9);}}
+}
+function enemigoEscuela(e,cx,pie){
+  if(e.type==='lobo'){sombra3(cx,GROUND_Y,17,0.36);golpeado(e,(a,b)=>pinta('lobo',e.suelo===false?1:e.anim*0.16,cx,pie+2,e.dir,a,b));}
+  else if(e.type==='golem'){const k=e.guarda?1.22:1;sombra3(cx,GROUND_Y,17*k,0.38);luz('oro',cx,e.y+18,e.guarda?50:32,e.guarda?0.45:0.24);golpeado(e,(a,b)=>pinta('golem',e.anim*0.09,cx,pie+2,e.dir,a*k,b*k));if(e.guarda){const y=e.y-20+Math.sin(frame*0.08)*1.5;luz('oro',cx,y,14,0.8);pinta('llave',0,cx,y,1,0.62);}}
+  else if(e.type==='escriba'){luz('azul',cx,e.y+14,38,0.4);golpeado(e,(a,b)=>pinta('escriba',e.anim*0.1,cx,pie+6+Math.sin(e.anim*0.08)*2,e.dir,a,b));}
+  else if(e.type==='sombra'){luz('luna',cx,e.y+12,34,0.22);golpeado(e,(a,b)=>pinta('sombra',e.anim*0.1,cx,pie+7+Math.sin(e.anim*0.07)*2,e.dir,a,b));luz('oro',cx+e.dir*4,e.y+4,6,0.5);}
+  else if(e.type==='gargola'){luz('luna',cx,e.y+10,26,0.22);golpeado(e,(a,b)=>pinta('gargola',e.anim*0.17,cx,e.y+10,e.vx<0?-1:1,a*0.86,b*0.86));}
+  else if(e.type==='tinta'){
+    const ri=e.hp>12?135:105,av=e.shootTimer>=ri?(e.shootTimer-ri)/45:0,z=1+0.1*av*Math.abs(Math.sin(frame*0.35));
+    sombra3(cx,GROUND_Y,46,0.5);luz('luna',cx,GROUND_Y-40,72,0.26);golpeado(e,(a,b)=>pinta('tinta',e.anim*0.12,cx,GROUND_Y+4,e.dir,a*z,b*z));if(av>0){luz('rojo',cx+e.dir*26,e.y+20,10+20*av,0.7);}
+  }
+  if(!e.boss&&e.maxHp>1&&e.hp<e.maxHp)barraVida({x:e.x,y:e.y-(e.guarda?30:8),w:e.w,hp:e.hp},e.maxHp,e.guarda?34:22);
+}
+function gota(x,y,r,a){$.save();$.translate(x,y);$.rotate(a);$.beginPath();$.moveTo(-r*2.6,0);$.quadraticCurveTo(-r*0.4,-r*1.1,r*0.5,-r*0.85);$.arc(r*0.35,0,r*0.87,-1.4,1.4);$.quadraticCurveTo(-r*0.4,r*1.1,-r*2.6,0);$.fillStyle='#171433';$.fill();$.strokeStyle='#8f9cff';$.lineWidth=0.9;$.stroke();$.fillStyle='rgba(200,215,255,.85)';$.beginPath();$.ellipse(r*0.5,-r*0.35,r*0.28,r*0.18,-0.5,0,6.3);$.fill();$.restore();}
+function tintaTiro(pr,x,y,d){
+  if(GX)luz('azul',x,y,18,0.5);
+  if(pr.ola){const m=Math.sin(frame*0.3)*1.3,G=GROUND_Y+1;$.save();$.translate(x,0);$.scale(d,1);$.fillStyle='#171433';$.strokeStyle='#8f9cff';$.lineWidth=1;$.lineJoin='round';
+    $.beginPath();$.moveTo(-34,G);$.bezierCurveTo(-22,G-3,-15,G-9-m,-9,G-16-m);$.bezierCurveTo(-4,G-24-m,9,G-23-m,12,G-13-m);$.bezierCurveTo(8,G-17-m,2,G-15,3,G-9);$.bezierCurveTo(4,G-4,8,G-2,14,G);$.closePath();$.fill();$.stroke();
+    $.strokeStyle='rgba(200,215,255,.75)';$.beginPath();$.moveTo(-18,G-6);$.quadraticCurveTo(-9,G-11,-5,G-17-m);$.stroke();$.fillStyle='#171433';for(let i=0;i<3;i++){const k=(frame*1.5+i*11)%30;$.beginPath();$.arc(6-k*0.9,G-20-k*0.35+k*k*0.03,1.7-k*0.03,0,6.3);$.fill();}$.restore();return;}
+  gota(x,y,5,Math.atan2(pr.vy,pr.vx));
+}
+let NEGRURA=null;
+function velosEscuela(){
+  if(oscuro>0.02&&!fachada){ // la biblioteca secreta solo se ve con la luz del candil
+    if(!NEGRURA){NEGRURA=document.createElement('canvas');NEGRURA.width=960;NEGRURA.height=540;const x=NEGRURA.getContext('2d'),v=x.createRadialGradient(480,270,46,480,270,190);v.addColorStop(0,'rgba(6,5,18,0)');v.addColorStop(0.55,'rgba(6,5,18,.38)');v.addColorStop(1,'rgba(6,5,18,.86)');x.fillStyle=v;x.fillRect(0,0,960,540);}
+    const x=P.x+P.w/2-camX,y=P.y+8,k=1+0.025*Math.sin(frame*0.17);$.save();$.globalAlpha=oscuro;$.translate(x,y);$.scale(k*1.1,k*1.1);$.drawImage(NEGRURA,-480,-270);$.restore();if(GX){luz('fuego',x+P.dir*9,y+4,46,0.3*oscuro);}
+    for(const o of objetos){const X=o.x-camX;if(X>-30&&X<W+30&&GX){luz('oro',X,o.y,26,0.7*oscuro);pinta(o.k,0,X,o.y,1,0.95);}}
+  }
+  if(entra>18){$.fillStyle='rgba(6,5,16,'+Math.min(1,(entra-18)/36)+')';$.fillRect(0,0,W,H);}
+  if(cortina>0){const a=cortina>30?(60-cortina)/22:cortina/26;$.fillStyle='rgba(6,5,16,'+Math.max(0,Math.min(1,a))+')';$.fillRect(0,0,W,H);}
+}
+function hudEscuela(panel){
+  if(fachada)return;
+  panel(272,4,74,20);['candil','llave','perga'].forEach((k,i)=>{const x=286+i*23;$.globalAlpha=tiene[k]?1:0.28;if(GX){if(tiene[k])luz('oro',x,14,12,0.6);$.globalAlpha=tiene[k]?1:0.28;pinta(k,0,x,14,1,0.72);}else{$.fillStyle='#ffd84a';$.fillRect(x-5,9,10,10);}$.globalAlpha=1;});
+  if(levelMessageTimer>0||enemies.some(e=>e.boss&&!e.dead&&e.active))return;
+  // qué toca ahora y hacia dónde está
+  const cx=P.x+P.w/2,g=enemies.find(e=>e.guarda&&!e.dead),l=objetos.find(o=>o.k==='llave');let t,m;
+  if(finEscuela){t='¡Lo has logrado! Sal por la puerta';m=SALIDA_X;}
+  else if(!tiene.candil){t='Busca el candil';m=1235;}
+  else if(!tiene.llave){t=l?'Coge la llave':'Vence al guardián de libros';m=l?l.x:g?g.x+g.w/2:2760;}
+  else if(!tiene.perga){t=cx<3000?'Abre la biblioteca secreta':'Busca el pergamino';m=cx<3000?3000:3641;}
+  else{t='Sube a la última planta';m=cx<3960?3960:4400;}
+  $.font='bold 10px "Segoe UI",Roboto,Arial,sans-serif';const w=$.measureText(t).width+40,x0=W/2-w/2,d=m<cx?-1:1;panel(x0,29,w,17);$.fillStyle='#fff';$.textAlign='center';$.fillText(t,W/2-d*6,41);$.textAlign='left';
+  const q=(d>0?x0+w-14:x0+14)+d*Math.sin(frame*0.12)*1.8;$.fillStyle='#ffd84a';$.beginPath();$.moveTo(q-d*4,33);$.lineTo(q+d*5,37.5);$.lineTo(q-d*4,42);$.fill();
+}
+// si las imágenes no cargan, dibujos sencillos
+function monigote(e){
+  const cx=e.x+e.w/2,c={lobo:'#7a6048',golem:'#8a4a30',tinta:'#1b1838',escriba:'#9fe0f0',sombra:'#2a2638',gargola:'#8a8a94'}[e.type];
+  blob($,[[e.x,e.y+e.h],[e.x+2,e.y+e.h*0.4],[cx-4,e.y],[cx+4,e.y],[e.x+e.w-2,e.y+e.h*0.4],[e.x+e.w,e.y+e.h]],c,OL,1);oval($,cx+e.dir*e.w*0.16-3,e.y+e.h*0.32,2,2.4,'#ffe07a');oval($,cx+e.dir*e.w*0.16+3,e.y+e.h*0.32,2,2.4,'#ffe07a');
+  if(e.maxHp>1&&!e.boss&&e.hp<e.maxHp)barraVida(e,e.maxHp,22);
+}
+function escuela2(){
+  const caja=(x,w,h,c,t)=>{rrect($,x-w/2,GROUND_Y-h,w,h+1,10,c,OL,1.2);if(t){$.font='bold 7.6px Arial';$.textAlign='center';$.fillStyle='#ffe9a8';$.fillText(t,x,GROUND_Y-h-4);$.textAlign='left';}};
+  if(fachada){$.fillStyle='#8a4630';$.fillRect(PUERTA_X-260,GROUND_Y-140,520,141);$.fillStyle='#5a2a1a';$.fillRect(PUERTA_X-272,GROUND_Y-168,544,30);$.font='bold 20px Arial';$.textAlign='center';$.fillStyle='#ffd84a';$.fillText('ESCUELA CAPITULACIONES',PUERTA_X-60,GROUND_Y-100);$.textAlign='left';caja(PUERTA_X,38,52,'#ffc56a');return;}
+  for(const d of decorations)if(d.type==='aula')caja(d.x+10,30,44,'#6a4226',d.n);
+  for(const q of puertas)caja(q.x,48,78,tiene[q.pide]?'#2a2638':'#4a2d19',q.n||'Biblioteca');caja(SALIDA_X,46,74,finEscuela?'#ffc56a':'#1c1a24','Salida');
+  for(const o of objetos){oval($,o.x,o.y,9,9,'#ffd84a',OL,1);$.font='bold 7px Arial';$.textAlign='center';$.fillStyle=OL;$.fillText({candil:'luz',llave:'llave',perga:'perg'}[o.k],o.x,o.y+2.5);$.textAlign='left';}
 }
 
 /* ═══════════ GRÁFICOS 2.0 · escenarios con capas, personajes con contorno y luz ═══════════ */
@@ -1582,7 +1774,7 @@ function llama(x,y,s){
   blob($,[[x,y-3*s*f],[x+1.3*s,y],[x,y+2*s],[x-1.3*s,y]],'#ffd24a');
 }
 function drawDeco(){
-  if(currentLevel>=3)di('castle',LEVEL_W-290,GROUND_Y-150);
+  if(currentLevel===3)di('castle',LEVEL_W-290,GROUND_Y-150);
   for(const d of decorations){
     const s=SC[d.type];if(!s||d.x+s._lw<camX-10||d.x>camX+W+10)continue;
     if(d.type==='banner'||d.type==='poplar'){const k=Math.sin(frame*0.04+d.x*0.05)*0.035;$.save();$.translate(d.x+s._lw/2,d.y+s._lh);$.transform(1,0,k,1,0,0);$.drawImage(s,-s._lw/2,-s._lh,s._lw,s._lh);$.restore();}
@@ -1723,6 +1915,7 @@ function drawEns(){
     if(e.dead||!e.active||e.x+e.w<camX-40||e.x>camX+W+40)continue;
     if(e.type!=='bat'&&e.type!=='ghost'&&!e.emerging)sombra(e);
     switch(e.type){
+      case 'lobo':case 'golem':case 'tinta':case 'escriba':case 'sombra':case 'gargola':monigote(e);break;
       case 'skeleton':drawSkeleton(e);break;
       case 'ghost':drawGhost(e);if(e.hp<3)barraVida(e,3,18);break;
       case 'bat':drawBat(e);break;
@@ -1806,14 +1999,15 @@ function drawFx(){
 }
 /* ═══════════ GRÁFICOS 3.0 · modelados en 3D y fotografiados; si no cargan, siguen los dibujos de antes ═══════════ */
 // nombre: [fotogramas, ancho, alto, ancla x, ancla y] en puntos del juego
-const HJ={cab:[13,65.3,55,.392,.93],neg:[13,108.4,87.7,.365,.941],llama:[6,150,84,.036,.5],ola:[6,40,45.5,.5,.973],camisa:[13,41,41,.484,.992],esq:[8,38.4,34.6,.431,.983],fan:[6,33.6,35.7,.5,.95],mur:[6,33,24.7,.5,.5],dra:[12,150,120,.53,.96],boa:[8,61,57.2,.434,.982],
+const HJ={cole:[1,555.2,210,.487,.962],puerta:[1,56,64,.5,.99],biblio:[1,84,110,.5,.992],biblio2:[1,84,110,.5,.992],escal:[1,84,100,.5,.992],atril:[1,36,46,.5,.99],candil:[1,24,24,.5,.5],llave:[1,24,24,.5,.5],perga:[1,24,24,.5,.5],lobo:[6,60,38,.5,.981],golem:[6,60.2,52,.5,.985],escriba:[6,47.6,46,.5,.984],gargola:[6,53.6,50,.5,.5],sombra:[6,57,50,.5,.984],tinta:[8,115.5,92,.5,.983],pl3:[1,69,30.4,.5,.267],g3:[1,480,63],fondo3:[1,620,270],medio3a:[1,484,114],medio3b:[1,248.4,154],medio3c:[1,484,102.3],
+  cab:[13,65.3,55,.392,.93],neg:[13,108.4,87.7,.365,.941],llama:[6,150,84,.036,.5],ola:[6,40,45.5,.5,.973],camisa:[13,41,41,.484,.992],esq:[8,38.4,34.6,.431,.983],fan:[6,33.6,35.7,.5,.95],mur:[6,33,24.7,.5,.5],dra:[12,150,120,.53,.96],boa:[8,61,57.2,.434,.982],
   cofre:[2,27,27,.5,.955],moneda:[8,13,13,.5,.5],objs:[6,16,16,.5,.5],hacha:[1,24,24,.5,.5],lanza:[1,30,9,.5,.5],bola:[4,20,20,.5,.5],
   tienda:[2,67,64,.5,1],estand:[6,21,55,.3,1],barril:[1,20,22.5,.5,1],paja:[1,33,19,.5,1],chopo:[2,25,78,.5,1],cipres:[1,19,76,.5,1],olivo:[2,50,44.4,.5,1],antorcha:[1,10,27.5,.5,1],cruz:[1,25,37.5,.5,1],cartel:[1,26,26,.5,1],
   arco:[1,238,212.4,.5,.962],partal:[1,231,120,.5,.965],pl0:[1,69,30.4,.5,.267],pl1:[1,69,30.4,.5,.267],pl2:[1,69,30.4,.5,.267],g0:[1,480,63],g1:[1,480,63],g2:[1,480,63],fondo0:[1,620,270],fondo1:[1,620,270],fondo2:[1,984.4,270],medio0a:[1,199,87],medio0b:[1,366,81.3],medio1a:[1,484,132.5],medio1b:[1,484,108.7],medio2a:[1,215,109.4],medio0c:[1,477,103],medio0d:[1,464,127],medio2b:[1,484,116.6],bruma:[1,512,96]};
 let GX=null;const LZ={};
 (function(){
   const im={},ns=Object.keys(HJ);let n=0;
-  ns.forEach(k=>{const i=new Image();i.onload=()=>{im[k]=i;if(++n===ns.length)GX=im;};i.onerror=()=>{};i.src='img/'+k+'.webp?v=6';});
+  ns.forEach(k=>{const i=new Image();i.onload=()=>{im[k]=i;if(++n===ns.length)GX=im;};i.onerror=()=>{};i.src='img/'+k+'.webp?v=7';});
   const halo=(r,g,b,d)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,`rgba(${r},${g},${b},1)`);q.addColorStop(d,`rgba(${r},${g},${b},.42)`);q.addColorStop(1,`rgba(${r},${g},${b},0)`);x.fillStyle=q;x.fillRect(0,0,64,64);return c;};
   LZ.fuego=halo(255,160,60,.3);LZ.oro=halo(255,215,110,.3);LZ.luna=halo(190,215,255,.4);LZ.azul=halo(120,190,255,.35);LZ.rojo=halo(255,90,40,.3);LZ.humo=halo(176,184,206,.55);LZ.polvo=halo(150,134,116,.55);LZ.negro=halo(4,6,20,.5);
 })();
@@ -1827,17 +2021,17 @@ function pinta(k,f,x,y,dir,ex,ey){
 function sombra3(x,y,r,a){$.fillStyle='rgba(4,6,20,'+a+')';$.beginPath();$.ellipse(x,y+0.8,r,Math.max(1.4,r*0.17),0,0,6.3);$.fill();}
 function sueloBajo(o){let y=GROUND_Y;for(const p of platforms)if(p.type==='float'&&o.x+o.w>p.x&&o.x<p.x+p.w&&p.y>=o.y+o.h-3&&p.y<y)y=p.y;return y;}
 const PLAZA=1150;
-const MEDIOS=[['medio0c','medio0a','medio0d','medio0b'],['medio1a','medio1b'],['medio2b']];
+const MEDIOS=[['medio0c','medio0a','medio0d','medio0b'],['medio1a','medio1b'],['medio2b'],['medio3a','medio3c','medio3b']];
 function fondo3D(){
-  const n=Math.min(currentLevel,3)-1,q=camX*0.3;
+  const n=nv3(),q=camX*0.3;
   // en Santa Fe se empieza en la plaza de la iglesia; al dejarla atrás aparecen la sierra y la Alhambra
   $.drawImage(GX['fondo'+n],n===2?-(camX<PLAZA?camX*350/PLAZA:350+(camX-PLAZA)*0.045):-Math.min(140,camX*0.032),0,HJ['fondo'+n][1],270);
   if(n===0&&!ligero)for(let i=0;i<9;i++){const a=0.5*Math.sin(frame*0.04+i*1.9);if(a>0){$.fillStyle='rgba(255,255,255,'+a+')';$.beginPath();$.arc((i*57.7)%W,8+(i*29)%80,0.8,0,6.3);$.fill();}}
-  bruma(n===2?118:134,96,0.12,[0.32,0.24,0.6][n],0.1);
+  bruma(n===2?118:134,96,0.12,[0.32,0.24,0.6,0.16][n],0.1);
   // campamento y murallas, a media distancia: las láminas se alternan y se solapan un poco
   const L=MEDIOS[n],tot=L.reduce((s,k)=>s+HJ[k][1]-11,0);
   for(let X=-(q%tot),k=0;X<W;k++){const m=L[k%L.length],h=HJ[m];if(X+h[1]>0)$.drawImage(GX[m],X,GROUND_Y+3-h[2],h[1],h[2]);X+=h[1]-11;}
-  bruma(n===2?140:158,76,0.45,[0.34,0.22,0.5][n],-0.16);
+  bruma(n===2?140:158,76,0.45,[0.34,0.22,0.5,0.2][n],-0.16);
 }
 // banco de niebla que se mueve despacio
 function bruma(y,h,v,a,vel){
@@ -1845,10 +2039,10 @@ function bruma(y,h,v,a,vel){
   const w=512;let x=-((camX*v+frame*vel)%w);if(x>0)x-=w;$.globalAlpha=a;for(;x<W;x+=w)$.drawImage(GX.bruma,x,y,w,h);$.globalAlpha=1;
 }
 function dibujar3D(){
-  const n=Math.min(currentLevel,3)-1,ve=(x,m)=>x>camX-m&&x<camX+W+m;
+  const n=nv3(),ve=(x,m)=>x>camX-m&&x<camX+W+m;
   // decorado del camino
   const nom={tent:'tienda',banner:'estand',barrel:'barril',hay:'paja',poplar:n===2?'cipres':'chopo',olive:'olivo',torch:'antorcha',cross:'cruz'};
-  if(currentLevel>=3){if(ve(PARTAL_X,130))partal3();const ax=LEVEL_W-132;if(ve(ax,460)){for(const X of[ax-320,ax-116,ax+112])$.drawImage(GX.medio2a,X,GROUND_Y+3-109.4,215,109.4);pinta('arco',0,ax,GROUND_Y+3,1);luz('fuego',ax-36,GROUND_Y-40,42,0.34);luz('fuego',ax+36,GROUND_Y-40,42,0.34);luz('oro',ax,GROUND_Y-22,34,0.4);}}
+  if(currentLevel===3){if(ve(PARTAL_X,130))partal3();const ax=LEVEL_W-132;if(ve(ax,460)){for(const X of[ax-320,ax-116,ax+112])$.drawImage(GX.medio2a,X,GROUND_Y+3-109.4,215,109.4);pinta('arco',0,ax,GROUND_Y+3,1);luz('fuego',ax-36,GROUND_Y-40,42,0.34);luz('fuego',ax+36,GROUND_Y-40,42,0.34);luz('oro',ax,GROUND_Y-22,34,0.4);}}
   for(const d of decorations){
     const k=nom[d.type],h=HJ[k],x=d.x+10;if(!h||!ve(x,60))continue;
     sombra3(x,GROUND_Y+1,h[1]*0.36,0.3);
@@ -1857,6 +2051,7 @@ function dibujar3D(){
     else if(k==='chopo'||k==='cipres'||k==='olivo'){const s=Math.sin(frame*0.03+x)*(n===1?0.035:0.015);$.save();$.translate(x,GROUND_Y+2);$.transform(1,0,s,1,0,0);pinta(k,x,0,0,x%2<1?1:-1);$.restore();}
     else{pinta(k,0,x,GROUND_Y+2,1);if(k==='antorcha')fuego3(x,GROUND_Y-25,1);}
   }
+  if(currentLevel===4)fondoEscuela();
   // plataformas y suelo
   for(const p of platforms){
     if(p.type==='ground'){const g=GX['g'+n];for(let X=Math.floor(camX/480)*480;X<camX+W;X+=480)$.drawImage(g,X,p.y-8,480,63);continue;}
@@ -1875,6 +2070,7 @@ function dibujar3D(){
     if(!ve(pk.x,30)||(pk.life<120&&pk.life%12<4))continue;const x=pk.x+pk.w/2,y=(pk.dy||pk.y)+pk.h/2-2;luz(pk.type==='fireball'?'fuego':'oro',x,y,18,0.55+0.12*Math.sin(frame*0.12+pk.x));
     if(pk.type==='coin')pinta('moneda',frame/5,x,y,1);else pinta('objs',{heart:0,armor:1,scroll:2,axe:3,fireball:5}[pk.type]||0,x,y,1,1.1);
   }
+  if(currentLevel===4)objetosEscuela();
   for(const e of enemies)if(!e.dead&&e.active&&ve(e.x+e.w/2,60))enemigo3(e);
   if(!P.dead)jugador3();
   for(const pr of projectiles)proyectil3(pr);
@@ -1905,6 +2101,7 @@ function golpeado(e,fn){
 }
 function enemigo3(e){
   const cx=e.x+e.w/2,pie=e.y+e.h;
+  if(HJ[e.type]){enemigoEscuela(e,cx,pie);return;}
   if(e.type==='skeleton'){
     if(e.emerging){$.save();$.beginPath();$.rect(e.x-30,GROUND_Y-70,80,71);$.clip();pinta('esq',0,cx,pie+(e.y-e.emergeY)*0.5,e.dir);$.restore();if(!ligero)for(let i=0;i<4;i++)luz('polvo',e.x+i*5+Math.sin(frame*0.3+i)*2,GROUND_Y-1-((frame*0.4+i*5)%7),5,0.6);return;}
     sombra3(cx,sueloBajo(e),9,0.36);golpeado(e,(a,b)=>pinta('esq',e.anim*0.16,cx,pie+1,e.dir,a,b));
@@ -1943,11 +2140,12 @@ function jugador3(){
   if(armorOn&&P.invuln>0)luz('luna',cx,P.y+12,26,0.22+0.14*Math.sin(P.invuln*0.25));
   if(P.invuln>0&&Math.floor(P.invuln/4)%2)$.globalAlpha=0.55;
   const k=armorOn?'cab':'camisa',h=HJ[k],i=GX[k],w=i.width/h[0],W0=h[1]*ex,H0=h[2]*ey;
-  $.save();$.translate(cx,pie+1);if(P.dir<0)$.scale(-1,1);$.drawImage(i,f*w,0,w,i.height,-W0*h[3],-H0*h[4],W0,H0);$.restore();$.globalAlpha=1;
+  $.save();$.translate(cx,pie+1);if(entra){const q=1-Math.min(1,entra/52);$.globalAlpha=Math.min(1,q*1.6);$.translate(0,-6*(1-q));$.scale(0.72+0.28*q,0.72+0.28*q);}if(P.dir<0)$.scale(-1,1);$.drawImage(i,f*w,0,w,i.height,-W0*h[3],-H0*h[4],W0,H0);$.restore();$.globalAlpha=1;
   if(P.attackTimer>7&&playerWeapon==='fireball')luz('fuego',cx+P.dir*16,P.y+12,22,0.8);
 }
 function proyectil3(pr){
   const x=pr.x+pr.w/2,y=pr.y+pr.h/2,d=Math.sign(pr.vx)||1;
+  if(pr.tinta){tintaTiro(pr,x,y,d);return;}
   if(pr.ola){luz('fuego',x,GROUND_Y-10,34,0.6);pinta('ola',frame/3.5,x,GROUND_Y+2,d,0.9);pinta('ola',frame/3.5+3,x-d*11,GROUND_Y+2,d,0.58);if(!ligero)for(let i=1;i<5;i++)luz('fuego',x-d*(10+i*8),GROUND_Y-2,7-i,0.6-i*0.12);return;}
   if(!pr.player){luz('rojo',x,y,20,0.75);for(let i=1;i<5&&!ligero;i++)luz('fuego',x-pr.vx*i*1.5,y-pr.vy*i*1.5,7-i,0.6-i*0.1);pinta('bola',frame/4,x,y,1,0.68);return;}
   if(pr.weapon==='axe'){luz('luna',x,y,17,0.35);$.save();$.translate(x,y);$.rotate(frame*0.35*d);pinta('hacha',0,0,0,1);$.restore();}
@@ -1978,11 +2176,11 @@ function lluvia(){
 }
 let VELO3=null;
 function clima3D(){
-  const n=Math.min(currentLevel,3)-1;
+  const n=nv3();
   if(n===1)lluvia();
   if(n===0&&!ligero)for(let i=0;i<13;i++){const X=((i*53.7+frame*0.1*(1+i%3*0.4)-camX*0.7)%W+W)%W,Y=110+((i*37)%100)+Math.sin(frame*0.03+i)*8,a=0.3+0.5*Math.sin(frame*0.07+i*2);if(a>0){luz('oro',X,Y,5,a*0.6);$.fillStyle='rgba(240,255,180,'+a+')';$.beginPath();$.arc(X,Y,0.9,0,6.3);$.fill();}}
   // por delante, baja y muy suave: nunca tapa a los personajes
-  bruma(n===2?178:192,60,1.05,[0.2,0.14,0.34][n],-0.22);
+  bruma(n===2?178:192,60,1.05,[0.2,0.14,0.34,0.12][n],-0.22);
   if(!VELO3){VELO3=document.createElement('canvas');VELO3.width=W;VELO3.height=H;const x=VELO3.getContext('2d'),v=x.createRadialGradient(W/2,H/2,H*0.6,W/2,H/2,H*1.08);v.addColorStop(0,'rgba(4,6,24,0)');v.addColorStop(1,'rgba(4,6,24,.42)');x.fillStyle=v;x.fillRect(0,0,W,H);}
   $.drawImage(VELO3,0,0,W,H);
 }
@@ -2022,12 +2220,13 @@ function drawHUD(){
     $.font='bold 10px "Segoe UI",Roboto,Arial,sans-serif';$.fillStyle='#fff';$.fillText('Camina hasta el arco de Santa Fe',W/2-6,59);
     const m=Math.sin(frame*0.12)*2.5;$.fillStyle='#ffd84a';$.beginPath();$.moveTo(W/2+92+m,51);$.lineTo(W/2+101+m,55.5);$.lineTo(W/2+92+m,60);$.fill();$.textAlign='left';
   }
+  if(currentLevel===4)hudEscuela(panel);
   // Barra del jefe del nivel
   const boss=enemies&&enemies.find(e=>e.boss&&!e.dead&&e.active);
   if(boss){
-    panel(W/2-74,28,148,19);
+    panel(W/2-(boss.type==='tinta'?92:74),28,boss.type==='tinta'?184:148,19);
     $.font='bold 8px "Segoe UI",Roboto,Arial,sans-serif';$.fillStyle='#ffe9a8';$.textAlign='center';
-    $.fillText({boabdil:'⚔ REY BOABDIL ⚔',negro:'⚔ CABALLERO NEGRO ⚔'}[boss.type]||'⚔ DRAGÓN GUARDIÁN ⚔',W/2,37);
+    $.fillText({boabdil:'⚔ REY BOABDIL ⚔',negro:'⚔ CABALLERO NEGRO ⚔',tinta:'⚔ BORRÓN, EL MONSTRUO DE TINTA ⚔'}[boss.type]||'⚔ DRAGÓN GUARDIÁN ⚔',W/2,37);
     rrect($,W/2-60,40,120,4,2,'rgba(255,255,255,.18)');rrect($,W/2-60,40,Math.max(3,120*Math.max(0,boss.hp)/(boss.maxHp||boss.hp)),4,2,'#ff5252');
     $.textAlign='left';
   }
@@ -2255,7 +2454,7 @@ function drawStory(){
 
 function drawGO(){
   if(GX){
-    menuAnim++;paisaje(Math.min(currentLevel,3),300,0.35);pergamino(90,50,300,150);$.save();$.textAlign='center';
+    menuAnim++;paisaje(currentLevel===4&&fachada?1:currentLevel,300,0.35);pergamino(90,50,300,150);$.save();$.textAlign='center';
     $.font='bold 27px '+FT;$.fillStyle='#8a1f14';$.fillText('¡Casi lo consigues!',W/2,92);$.font='bold 14px '+FT;$.fillStyle='#2b1708';$.fillText('El caballero necesita descansar.',W/2,118);$.fillText('¿Lo intentas otra vez?',W/2,137);
     $.font='bold 18px '+FT;$.fillStyle='#1d4fa3';$.fillText('Puntos: '+score,W/2,172);pulsa('Toca la pantalla o pulsa Enter',230);$.restore();
     if(sigueFin()){state='menu';keys.enter=false;keys.fire=false;}return;
@@ -2370,7 +2569,7 @@ function startGame_(){
   score=0;
   lives=3;
   armorOn=true;
-  currentLevel=1;
+  currentLevel=1;fachada=true;tiene={candil:0,llave:0,perga:0};finEscuela=0;
   isTransitioning=false;
   levelTransitionTimer=0;
   damageCooldown=0;
@@ -2418,11 +2617,11 @@ requestAnimationFrame(loop);
 <script>
 /* Aviso de novedades: sale una sola vez en cada dispositivo */
 (function(){
-  var K='cab-novedad',ID='2026-12-30-iglesia';
+  var K='cab-novedad',ID='2026-12-31-escuela';
   try{if(localStorage.getItem(K)===ID)return;}catch(e){return;}
   var d=document.createElement('div');d.setAttribute('role','status');
   d.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;width:max-content;max-width:calc(100% - 28px);background:#fff8e6;color:#2a1c3a;border:2px solid #2a1c3a;border-radius:14px;padding:10px 14px;font:14px/1.35 Arial,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 8px 22px rgba(0,0,0,.35)';
-  d.innerHTML='<span><b>Novedad:</b> paisajes nuevos: la Alhambra de noche, el molino de la Vega y la iglesia de Santa Fe.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
+  d.innerHTML='<span><b>Novedad:</b> nivel nuevo: entra en la Escuela Capitulaciones y encuentra el pergamino.</span><button type="button" style="border:0;background:#ffb400;color:#2a1c3a;font:bold 14px Arial;border-radius:9px;padding:6px 12px;cursor:pointer">Vale</button>';
   function fuera(){try{localStorage.setItem(K,ID);}catch(e){}d.remove();}
   d.querySelector('button').onclick=fuera;setTimeout(fuera,9000);
   document.body.appendChild(d);
